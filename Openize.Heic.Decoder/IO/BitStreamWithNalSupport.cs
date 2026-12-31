@@ -37,6 +37,32 @@ namespace Openize.Heic.Decoder.IO
         }
 
         /// <summary>
+        /// Creates a class object with a stream object and an optional buffer size as parameters.
+        /// </summary>
+        /// <param name="stream">The source stream.</param>
+        /// <param name="bufferSize">The buffer size.</param>
+        /// <param name="offset">The zero‑based byte position in <paramref name="stream"/> from which the cloned view starts.</param>
+        /// <param name="length">The number of bytes that the reader will expose.</param>
+        private BitStreamWithNalSupport(Stream stream, int bufferSize, long offset, long length) : base(stream, bufferSize, offset, length)
+        {
+            ContextDictionary = new Dictionary<uint, DecoderContext>();
+            Cabac = new Cabac(this);
+        }
+
+        /// <summary>
+        /// Creates a clone of the stream object with a common Context.
+        /// </summary>
+        /// <param name="offset">The zero‑based byte position in stream from which the cloned view starts.</param>
+        /// <param name="length">The number of bytes that the reader will expose.</param>
+        /// <returns>Object clone.</returns>
+        public BitStreamWithNalSupport ClonePartially(long offset, long length)
+        {
+            var clone = new BitStreamWithNalSupport(stream, 4, offset, length);
+            clone.ContextDictionary = ContextDictionary;
+            return clone;
+        }
+
+        /// <summary>
         /// Returns the current image context.
         /// </summary>
         internal DecoderContext Context => ContextDictionary [CurrentImageId];
