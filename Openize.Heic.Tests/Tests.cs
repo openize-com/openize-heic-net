@@ -212,7 +212,7 @@ namespace Openize.Heic.Tests
                 var image = HeicImage.Load(fs);
 
                 Assert.That(
-                    image.Exif.GetExifRawData(ExifDirectoryType.ExifIfd0Directory, ExifIfd0Directory.TagXResolution), 
+                    image.Exif.GetExifRawData(ExifDirectoryType.ExifIfd0Directory, ExifIfd0Directory.TagXResolution),
                     Is.EqualTo(new MetadataExtractor.Rational(72, 1)));
 
                 Assert.That(
@@ -230,13 +230,13 @@ namespace Openize.Heic.Tests
         [Timeout(1000)]
 
         [TestCase(24, typeof(EndOfStreamException), "Meta box not found.")]  // only ftyp box present
-        [TestCase(858, typeof(EndOfStreamException), "Image frame offset exceeds total stream length.")] // ftyp and meta boxes present
+        [TestCase(858, typeof(InvalidDataException), "Invalid image frame offset: position is beyond the end of the stream.")] // ftyp and meta boxes present
 
         [TestCase(64, typeof(EndOfStreamException), "Isobmff meta box is truncated.")]
         [TestCase(128, typeof(EndOfStreamException), "Isobmff meta box is truncated.")]
         [TestCase(256, typeof(EndOfStreamException), "Isobmff meta box is truncated.")]
 
-        [TestCase(1024, typeof(DataMisalignedException), "Unexpected slice-end bit!")] // image frame data truncated
+        [TestCase(1024, typeof(EndOfStreamException), "Cannot read beyond the end of the stream.")]
         public void TruncatedTest(int bytesToRead, Type expectedExceptionType, string expectedMessageSubstring)
         {
             byte[] truncated = new byte[bytesToRead];
@@ -247,6 +247,9 @@ namespace Openize.Heic.Tests
 
             using var stream = new MemoryStream(truncated, false);
 
+            var bytes = stream.ToArray();
+            stream.Position = 0;
+
             var ex = Assert.Throws(expectedExceptionType, () =>
             {
                 var image = HeicImage.Load(stream);
@@ -254,6 +257,57 @@ namespace Openize.Heic.Tests
             });
 
             Assert.That(ex.Message, Does.Contain(expectedMessageSubstring));
+        }
+
+        [Test]
+        [Timeout(1000)]
+
+        [TestCase("corrupted_offset.heic", typeof(InvalidDataException), "Invalid image frame offset: position is beyond the end of the stream.")]
+        [TestCase("corrupted_length.heic", typeof(InvalidDataException), "Unexpected zero-length read: expected positive data image frane length.")]
+        public void CorruptedIlocTest(string filename, Type expectedExceptionType, string expectedMessageSubstring)
+        {
+            var ex = Assert.Throws(expectedExceptionType, () =>
+            {
+                using (var fs = new FileStream(Path.Combine(SamplesPath, filename), FileMode.Open))
+                {
+                    var image = HeicImage.Load(fs);
+                    var pixels = image.GetInt32Array(PixelFormat.Argb32);
+                }
+            });
+
+            Assert.That(ex.Message, Does.Contain(expectedMessageSubstring));
+        }
+
+        /// <summary>
+        /// Test different decoding modes.
+        /// </summary>
+        [Test]
+        public void TestMultithreadingAndFileCachingSingle(
+            [Values("gimp_with_clap.heic", "iphone_telephoto_with_scaling_list.heic", "iphone_rotated_and_mirrored.heic")] string filename,
+            [Values(false, true)] bool multithread,
+            [Values(false, true)] bool storeFileInMemory)
+        {
+            if (multithread == true && storeFileInMemory == false)
+            {
+                var ex = Assert.Throws<ArgumentException>(() =>
+                {
+                    using (var fs = new FileStream(Path.Combine(SamplesPath, filename), FileMode.Open))
+                    {
+                        var image = HeicImage.Load(fs, multithread, storeFileInMemory);
+                    }
+                });
+
+                Assert.That(ex.Message, Does.Contain("Multithreading is only supported when storeFileInMemory is enabled."));
+            }
+            else
+            {
+                using (var fs = new FileStream(Path.Combine(SamplesPath, filename), FileMode.Open))
+                {
+                    var image = HeicImage.Load(fs, multithread, storeFileInMemory);
+                    var pixels = image.GetByteArray(PixelFormat.Argb32);
+                    CompareWithEthalon(filename, pixels);
+                }
+            }
         }
     }
 }
