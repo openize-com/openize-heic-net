@@ -151,7 +151,7 @@ namespace Openize.IsoBmff.IO
         /// <returns>True if there are more data in the bitstream, false otherwise.</returns>
 		public bool MoreData()
 		{
-			return (state.BufferPosition >= 0 && state.BitIndex < 8) ||
+			return (state.BufferPosition >= 0 && (state.BitIndex < 8 || state.BufferPosition < state.BufferActiveLength - 1)) ||
 			       (stream.CanRead && stream.Position < stream.Length);
 		}
 
@@ -163,8 +163,11 @@ namespace Openize.IsoBmff.IO
         {
             if (stream.Position + state.Buffer.Length > stream.Length)
             {
-                state.Buffer = new byte[state.Buffer.Length];
-				state.BufferActiveLength = (int)(stream.Length - stream.Position);
+                if (stream.Position >= stream.Length)
+                    throw new EndOfStreamException("Cannot read beyond the end of the stream.");
+
+                state.BufferActiveLength = (int)(stream.Length - stream.Position);
+                state.Buffer = new byte[state.BufferActiveLength];
             }
 
             state.BufferPosition = 0;
