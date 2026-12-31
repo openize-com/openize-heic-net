@@ -47,6 +47,7 @@
 	
   <ItemGroup>
     <Compile Include="BmffBoxes\HEVCConfigurationBox.cs" />
+    <Compile Include="Context\InLoopFilters.cs" />
     <Compile Include="Context\pps_range_extension.cs" />
     <Compile Include="Context\pps_scc_extension.cs" />
     <Compile Include="AuxiliaryReferenceType.cs" />

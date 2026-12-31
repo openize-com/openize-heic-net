@@ -240,8 +240,15 @@ namespace Openize.Heic.Decoder
                 if (pps.pps_range_ext?.chroma_qp_offset_list_enabled_flag ?? false)
                     cu_chroma_qp_offset_enabled_flag = stream.ReadFlag();
 
+                slice_deblocking_filter_disabled_flag = pps.pps_deblocking_filter_disabled_flag;
+                slice_beta_offset_div2 = pps.pps_beta_offset_div2;
+                slice_tc_offset_div2 = pps.pps_tc_offset_div2;
+                slice_loop_filter_across_slices_enabled_flag = pps.pps_loop_filter_across_slices_enabled_flag;
+
                 if (pps.deblocking_filter_override_enabled_flag)
+                {
                     deblocking_filter_override_flag = stream.ReadFlag();
+                }
 
                 if (deblocking_filter_override_flag)
                 {
@@ -256,7 +263,9 @@ namespace Openize.Heic.Decoder
                 if (pps.pps_loop_filter_across_slices_enabled_flag &&
                     (slice_sao_luma_flag || slice_sao_chroma_flag ||
                     !slice_deblocking_filter_disabled_flag))
+                {
                     slice_loop_filter_across_slices_enabled_flag = stream.ReadFlag();
+                }
             }
 
             if (pps.tiles_enabled_flag || pps.entropy_coding_sync_enabled_flag)

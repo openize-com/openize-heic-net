@@ -255,7 +255,7 @@ namespace Openize.Heic.Decoder
             }
         }
 
-        private int GetChromaQpFromQPi(int qPi)
+        internal static int GetChromaQpFromQPi(int qPi)
         {
             if (qPi < 30)
                 return qPi;

@@ -611,6 +611,7 @@ namespace Openize.Heic.Decoder
 
             if (stream.Context.Pictures.ContainsKey(id))
             {
+                InLoopFilters.Apply(stream.Context.Pictures[id]);
                 rawPixels = stream.Context.Pictures[id].pixels;
                 rawPixelsHighColorRange = stream.Context.Pictures[id].pixels_high_color_range;
             }
