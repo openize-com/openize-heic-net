@@ -46,10 +46,10 @@ namespace Openize.Heic.Decoder
         internal uint max_transform_hierarchy_depth_intra;
         internal bool scaling_list_enabled_flag;
         internal bool sps_scaling_list_data_present_flag;
+        internal scaling_list_data sps_scaling_list_data;
         internal bool amp_enabled_flag;
         internal bool sample_adaptive_offset_enabled_flag;
         internal bool pcm_enabled_flag;
-        internal scaling_list_data scaling_list_data;
         internal byte pcm_sample_bit_depth_luma;
         internal byte pcm_sample_bit_depth_chroma;
         internal byte log2_min_pcm_luma_coding_block_size_minus3;
@@ -140,7 +140,7 @@ namespace Openize.Heic.Decoder
             {
                 sps_scaling_list_data_present_flag = stream.ReadFlag();  // u(1)
                 if (sps_scaling_list_data_present_flag)
-                    scaling_list_data = new scaling_list_data(stream);
+                    sps_scaling_list_data = new scaling_list_data(stream);
             }
 
             amp_enabled_flag = stream.ReadFlag();                        // u(1)

@@ -74,6 +74,7 @@ namespace Openize.Heic.Decoder
 
         public byte[][,] pixels;
         public ushort[][,] pixels_high_color_range;
+        public readonly int[][][,] scalingFactor;
 
         public HeicPicture(slice_segment_header slice_header, NalHeader nal_header)
         {
@@ -85,8 +86,11 @@ namespace Openize.Heic.Decoder
             vps = sps.vps;
             NalHeader = nal_header;
 
-            uint widthMax = sps.pic_width_in_luma_samples;
-            uint heightMax = sps.pic_height_in_luma_samples;
+            scaling_list_data scalingList =
+                pps.pps_scaling_list_data_present_flag ? pps.pps_scaling_list_data :
+                sps.sps_scaling_list_data_present_flag ? sps.sps_scaling_list_data :
+                scaling_list_data.DEFAULT;
+            scalingFactor = scalingList.GetScalingFactor(sps);
 
             widthMax = sps.PicWidthInCtbsY << sps.CtbLog2SizeY;
             heightMax = sps.PicHeightInCtbsY << sps.CtbLog2SizeY;
