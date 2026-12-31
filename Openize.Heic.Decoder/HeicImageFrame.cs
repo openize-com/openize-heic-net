@@ -35,6 +35,13 @@ namespace Openize.Heic.Decoder
         private uint ispeWidth;
         private uint ispeHeight;
 
+        private bool hasCleanAperture = false;
+        private decimal clapWidth;
+        private decimal clapHeight;
+        private decimal clapHorizontalOffset;
+        private decimal clapVerticalOffset;
+
+
         #endregion
 
         #region Internal Fields
@@ -89,17 +96,12 @@ namespace Openize.Heic.Decoder
         /// <summary>
         /// Width of the image frame in pixels.
         /// </summary>
-        public uint Width {
-            get => imageRotationAngle % 2 == 0 ? ispeWidth : ispeHeight;
-        }
+        public uint Width { get; private set; }
 
         /// <summary>
         /// Height of the image frame in pixels.
         /// </summary>
-        public uint Height
-        {
-            get => imageRotationAngle % 2 == 0 ? ispeHeight : ispeWidth;
-        }
+        public uint Height { get; private set; }
 
         /// <summary>
         /// Indicates the presence of transparency of transparency layer.
@@ -330,6 +332,7 @@ namespace Openize.Heic.Decoder
                         var ispe = item as ImageSpatialExtentsProperty;
                         ispeWidth = ispe.image_width;
                         ispeHeight = ispe.image_height;
+                        UpdateImageSize();
                         break;
                     case 0x70617370: // pasp
                         pasp = item as PixelAspectRatioBox;
@@ -404,10 +407,24 @@ namespace Openize.Heic.Decoder
                         break;
                     case 0x636c6170: // clap
                         var clap = item as CleanApertureBox;
+
+                        if (!clap.Width.IsValidDenominator || !clap.Height.IsValidDenominator || 
+                            !clap.HorizontalOffset.IsValidDenominator || !clap.VerticalOffset.IsValidDenominator)
+                        {
+                            throw new InvalidOperationException("Denominator in 'clap' cannot be zero.");
+                        }
+
+                        hasCleanAperture = true;
+                        clapWidth = clap.Width.ToDecimal();
+                        clapHeight = clap.Height.ToDecimal();
+                        clapHorizontalOffset = clap.HorizontalOffset.ToDecimal();
+                        clapVerticalOffset = clap.VerticalOffset.ToDecimal();
+                        UpdateImageSize();
                         break;
                     case 0x69726f74: // irot
                         var irot = item as ImageRotation;
                         imageRotationAngle = irot.angle;
+                        UpdateImageSize();
                         break;
                     case 0x6c73656c: // lsel
                         var lsel = item as LayerSelectorProperty;
@@ -415,6 +432,7 @@ namespace Openize.Heic.Decoder
                     case 0x696d6972: // imir
                         var imir = item as ImageMirror;
                         imageMirrorAxis = (byte)(imir.axis + 1);
+                        UpdateImageSize();
                         break;
                     default:
                         break;
@@ -425,6 +443,20 @@ namespace Openize.Heic.Decoder
         #endregion
 
         #region Private Methods
+
+        private void UpdateImageSize()
+        {
+            if (imageRotationAngle % 2 == 0)
+            {
+                Width = hasCleanAperture ? (uint)Math.Round(clapWidth, MidpointRounding.AwayFromZero) : ispeWidth;
+                Height = hasCleanAperture ? (uint)Math.Round(clapHeight, MidpointRounding.AwayFromZero) : ispeHeight;
+            }
+            else
+            {
+                Width = hasCleanAperture ? (uint)Math.Round(clapHeight, MidpointRounding.AwayFromZero) : ispeHeight;
+                Height = hasCleanAperture ? (uint)Math.Round(clapWidth, MidpointRounding.AwayFromZero) : ispeWidth;
+            }
+        }
 
         private byte[,,] GetMultidimArray(Rectangle boundsRectangle)
         {
@@ -502,8 +534,23 @@ namespace Openize.Heic.Decoder
 
         private byte[,,] TransformImage(byte[,,] pixels)
         {
-            if (imageRotationAngle == 0 && imageMirrorAxis == 0)
+            if (!hasCleanAperture && imageRotationAngle == 0 && imageMirrorAxis == 0)
                 return pixels;
+
+            decimal leftOffset = 0;
+            decimal topOffset = 0;
+
+            if (hasCleanAperture)
+            {
+                leftOffset = ((ispeWidth - clapWidth) / 2m + clapHorizontalOffset);
+                topOffset = ((ispeHeight - clapHeight) / 2m + clapVerticalOffset);
+
+                if (leftOffset < 0 || leftOffset + clapWidth > ispeWidth ||
+                    topOffset < 0 || topOffset + clapHeight > ispeHeight)
+                {
+                    throw new InvalidDataException("Clean aperture exceeds image bounds.");
+                }
+            }
 
             byte[,,] rotated = new byte[Width, Height, 4];
 
@@ -548,6 +595,9 @@ namespace Openize.Heic.Decoder
                         else
                             oldRow = Width - oldRow - 1;
                     }
+
+                    oldCol = (uint)leftOffset + oldCol;
+                    oldRow = (uint)topOffset + oldRow;
 
                     for (int i = 0; i < 4; i++)
                         rotated[newCol, newRow, i] = pixels[oldCol, oldRow, i];
@@ -761,17 +811,14 @@ namespace Openize.Heic.Decoder
             if (BitsPerChannel != null)
                 line += $"({String.Join(" ", BitsPerChannel)}) ";
 
-            if (ispeWidth > 0)
-                line += $"{ispeWidth}x{ispeHeight} ";
+            if (Width > 0)
+                line += $"{Width}x{Height} ";
 
             if (imageRotationAngle > 0)
                 line += $"{imageRotationAngle*90}° ";
 
             if (AuxiliaryReferenceType != AuxiliaryReferenceType.Undefined)
                 line += $"{AuxiliaryReferenceType} ";
-
-
-
 
             if (DerivativeType != null)
             {

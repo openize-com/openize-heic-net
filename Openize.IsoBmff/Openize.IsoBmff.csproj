@@ -86,6 +86,8 @@
     <Compile Include="Boxes\UserDescriptionBox.cs" />
 
     <Compile Include="IO\BitStreamReader.cs" />
+    
+    <Compile Include="Rational.cs" />
 
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
