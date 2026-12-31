@@ -366,44 +366,24 @@
             The clean aperture transformative item property defines a cropping transformation of the input image.
             </summary>
         </member>
-        <member name="F:Openize.IsoBmff.CleanApertureBox.cleanApertureWidthN">
+        <member name="P:Openize.IsoBmff.CleanApertureBox.Width">
             <summary>
-            A numerator of the fractional number which defines the exact clean aperture width, in counted pixels, of the image.
+            Gets the exact clean aperture width, in counted pixels, of the image.
             </summary>
         </member>
-        <member name="F:Openize.IsoBmff.CleanApertureBox.cleanApertureWidthD">
+        <member name="P:Openize.IsoBmff.CleanApertureBox.Height">
             <summary>
-            A denominator of the fractional number which defines the exact clean aperture width, in counted pixels, of the image.
+            Gets the exact clean aperture height, in counted pixels, of the image.
             </summary>
         </member>
-        <member name="F:Openize.IsoBmff.CleanApertureBox.cleanApertureHeightN">
+        <member name="P:Openize.IsoBmff.CleanApertureBox.HorizontalOffset">
             <summary>
-            A numerator of the fractional number which defines the exact clean aperture height, in counted pixels, of the image.
+            Gets the horizontal offset of the clean aperture center relative to the base image center. Typically 0.
             </summary>
         </member>
-        <member name="F:Openize.IsoBmff.CleanApertureBox.cleanApertureHeightD">
+        <member name="P:Openize.IsoBmff.CleanApertureBox.VerticalOffset">
             <summary>
-            A denominator of the fractional number which defines the exact clean aperture height, in counted pixels, of the image.
-            </summary>
-        </member>
-        <member name="F:Openize.IsoBmff.CleanApertureBox.horizOffN">
-            <summary>
-            A numerator of the fractional number which defines the horizontal offset of clean aperture centre minus(width‐1)/2. Typically 0.	
-            </summary>
-        </member>
-        <member name="F:Openize.IsoBmff.CleanApertureBox.horizOffD">
-            <summary>
-            A denominator of the fractional number which defines the horizontal offset of clean aperture centre minus(width‐1)/2. Typically 0.	
-            </summary>
-        </member>
-        <member name="F:Openize.IsoBmff.CleanApertureBox.vertOffN">
-            <summary>
-            A numerator of the fractional number which defines the vertical offset of clean aperture centre minus(height‐1)/2. Typically 0.
-            </summary>
-        </member>
-        <member name="F:Openize.IsoBmff.CleanApertureBox.vertOffD">
-            <summary>
-            A denominator of the fractional number which defines the vertical offset of clean aperture centre minus(height‐1)/2. Typically 0.
+            Gets the vertical offset of the clean aperture center relative to the base image center. Typically 0.
             </summary>
         </member>
         <member name="P:Openize.IsoBmff.CleanApertureBox.ToString">
@@ -1640,10 +1620,19 @@
         </member>
         <member name="M:Openize.IsoBmff.IO.BitStreamReader.#ctor(System.IO.Stream,System.Int32)">
             <summary>
-            The constructor takes a Stream object and an optional buffer size as parameters.
+            The constructor creates a BitStreamReader based on the provided Stream object.
             </summary>
             <param name="stream">The source stream.</param>
             <param name="bufferSize">The buffer size.</param>
+        </member>
+        <member name="M:Openize.IsoBmff.IO.BitStreamReader.#ctor(System.IO.Stream,System.Int32,System.Int64,System.Int64)">
+            <summary>
+            The constructor creates a BitStreamReader based on cropped clone of the provided Stream object.
+            </summary>
+            <param name="stream">The source stream.</param>
+            <param name="bufferSize">The buffer size.</param>
+            <param name="offset">The zero‑based byte position in <paramref name="stream"/> from which the cloned view starts.</param>
+            <param name="length">The number of bytes that the reader will expose.</param>
         </member>
         <member name="M:Openize.IsoBmff.IO.BitStreamReader.GetUnreadCount">
             <summary>
@@ -1760,6 +1749,83 @@
         <member name="M:Openize.IsoBmff.IO.BitStreamReader.BitReaderState.ToString">
             <summary>
             Returns buffer contect in hex notation.
+            </summary>
+        </member>
+        <member name="T:Openize.IsoBmff.Rational">
+            <summary>
+            Represents a rational number as a fraction of a numerator over a denominator.
+            </summary>
+        </member>
+        <member name="M:Openize.IsoBmff.Rational.#ctor(System.Int64,System.Int64)">
+            <summary>
+            Initializes a new instance of the <see cref="T:Openize.IsoBmff.Rational"/> struct.
+            </summary>
+            <param name="numerator">The numerator of the fraction.</param>
+            <param name="denominator">The denominator of the fraction.</param>
+        </member>
+        <member name="P:Openize.IsoBmff.Rational.Numerator">
+            <summary>
+            Gets the numerator of the rational number.
+            </summary>
+        </member>
+        <member name="P:Openize.IsoBmff.Rational.Denominator">
+            <summary>
+            Gets the denominator of the rational number.
+            </summary>
+        </member>
+        <member name="P:Openize.IsoBmff.Rational.IsValidDenominator">
+            <summary>
+            Gets a value indicating whether the denominator is non-zero.
+            </summary>
+        </member>
+        <member name="M:Openize.IsoBmff.Rational.ToDouble">
+            <summary>
+            Converts the rational number to a <see cref="T:System.Double"/> value.
+            </summary>
+            <returns>The result of dividing <see cref="P:Openize.IsoBmff.Rational.Numerator"/> by <see cref="P:Openize.IsoBmff.Rational.Denominator"/>.</returns>
+            <exception cref="T:System.DivideByZeroException">Thrown when <see cref="P:Openize.IsoBmff.Rational.Denominator"/> is zero.</exception>
+        </member>
+        <member name="M:Openize.IsoBmff.Rational.ToDecimal">
+            <summary>
+            Converts the rational number to a <see cref="T:System.Decimal"/> value.
+            </summary>
+            <returns>The result of dividing <see cref="P:Openize.IsoBmff.Rational.Numerator"/> by <see cref="P:Openize.IsoBmff.Rational.Denominator"/>.</returns>
+            <exception cref="T:System.DivideByZeroException">Thrown when <see cref="P:Openize.IsoBmff.Rational.Denominator"/> is zero.</exception>
+        </member>
+        <member name="M:Openize.IsoBmff.Rational.Equals(Openize.IsoBmff.Rational)">
+            <summary>
+            Determines whether the current instance is equal to another <see cref="T:Openize.IsoBmff.Rational"/> value.
+            </summary>
+            <param name="other">The other rational number to compare with.</param>
+            <returns><c>true</c> if both numerators and denominators match; otherwise, <c>false</c>.</returns>
+        </member>
+        <member name="M:Openize.IsoBmff.Rational.Equals(System.Object)">
+            <summary>
+            Determines whether the current instance is equal to the specified object.
+            </summary>
+            <param name="obj">The object to compare with the current instance.</param>
+            <returns><c>true</c> if <paramref name="obj"/> is a <see cref="T:Openize.IsoBmff.Rational"/> and equals this instance; otherwise, <c>false</c>.</returns>
+        </member>
+        <member name="M:Openize.IsoBmff.Rational.GetHashCode">
+            <summary>
+            Returns the hash code for this instance.
+            </summary>
+            <returns>A hash code computed from the numerator and denominator.</returns>
+        </member>
+        <member name="M:Openize.IsoBmff.Rational.ToString">
+            <summary>
+            Returns the string representation of the fraction in <c>Numerator/Denominator</c> format.
+            </summary>
+            <returns>A string in the form <c>N/D</c>.</returns>
+        </member>
+        <member name="M:Openize.IsoBmff.Rational.op_Equality(Openize.IsoBmff.Rational,Openize.IsoBmff.Rational)">
+            <summary>
+            Determines whether two <see cref="T:Openize.IsoBmff.Rational"/> values are equal.
+            </summary>
+        </member>
+        <member name="M:Openize.IsoBmff.Rational.op_Inequality(Openize.IsoBmff.Rational,Openize.IsoBmff.Rational)">
+            <summary>
+            Determines whether two <see cref="T:Openize.IsoBmff.Rational"/> values are not equal.
             </summary>
         </member>
     </members>

@@ -10,6 +10,7 @@ Openize.HEIC has support for:
 * HEIC coded static images;
   * I slices;
   * 4:2:0, 4:2:2 and 4:4:4 chroma subsampling.
+* deblocking filter and sao;
 * HEIC coded animations that use several I‑slices;
 * multiple images in a file;
 * alpha channels, depth maps, thumbnails, auxiliary images;
@@ -21,15 +22,23 @@ Openize.HEIC has support for:
 Openize.HEIC doesn't support:
 * HDR images;
 * color transform according to EXIF contained color profiles;
-* HEIC coded animations that use P and B‑slices;
-* deblocking filter.
+* HEIC coded animations that use P and B‑slices.
 
 ## Usage examples
-### Read .heic file to int array with Argb32 data
+### Read .heic file to int array with Argb32 data using multithread decoder
 ```C#
 using (var fs = new FileStream("filename.heic", FileMode.Open))
 {
     HeicImage image = HeicImage.Load(fs);
+    int[] pixels = image.GetInt32Array(Heic.Decoder.PixelFormat.Argb32);
+}
+```
+
+### Read .heic file to int array with Argb32 data using singlethread decoder
+```C#
+using (var fs = new FileStream("filename.heic", FileMode.Open))
+{
+    HeicImage image = HeicImage.Load(fs, multithread: false);
     int[] pixels = image.GetInt32Array(Heic.Decoder.PixelFormat.Argb32);
 }
 ```

@@ -739,13 +739,15 @@
             Specifies a vertical (axis = 1) or horizontal (axis = 2) axis for the mirroring operation.
             </summary>
         </member>
-        <member name="M:Openize.Heic.Decoder.HeicImageFrame.#ctor(Openize.Heic.Decoder.IO.BitStreamWithNalSupport,Openize.Heic.Decoder.HeicImage,System.UInt32)">
+        <member name="M:Openize.Heic.Decoder.HeicImageFrame.#ctor(Openize.Heic.Decoder.IO.BitStreamWithNalSupport,Openize.Heic.Decoder.HeicImage,System.UInt32,System.Boolean,System.Boolean)">
             <summary>
             Create Heic image frame object.
             </summary>
             <param name="stream">File stream.</param>
             <param name="parent">Parent image.</param>
             <param name="id">Frame identificator.</param>
+            <param name="multithread">Enables multithreaded decoding of image frames.</param>
+            <param name="storeFileInMemory">Determines whether the frame should be loaded into memory.</param>
         </member>
         <member name="M:Openize.Heic.Decoder.HeicImageFrame.GetByteArray(Openize.Heic.Decoder.PixelFormat,Openize.Heic.Decoder.Rectangle)">
             <summary>
@@ -861,6 +863,23 @@
             </summary>
             <param name="stream">The source stream.</param>
             <param name="bufferSize">The buffer size.</param>
+        </member>
+        <member name="M:Openize.Heic.Decoder.IO.BitStreamWithNalSupport.#ctor(System.IO.Stream,System.Int32,System.Int64,System.Int64)">
+            <summary>
+            Creates a class object with a stream object and an optional buffer size as parameters.
+            </summary>
+            <param name="stream">The source stream.</param>
+            <param name="bufferSize">The buffer size.</param>
+            <param name="offset">The zero‑based byte position in <paramref name="stream"/> from which the cloned view starts.</param>
+            <param name="length">The number of bytes that the reader will expose.</param>
+        </member>
+        <member name="M:Openize.Heic.Decoder.IO.BitStreamWithNalSupport.ClonePartially(System.Int64,System.Int64)">
+            <summary>
+            Creates a clone of the stream object with a common Context.
+            </summary>
+            <param name="offset">The zero‑based byte position in stream from which the cloned view starts.</param>
+            <param name="length">The number of bytes that the reader will expose.</param>
+            <returns>Object clone.</returns>
         </member>
         <member name="P:Openize.Heic.Decoder.IO.BitStreamWithNalSupport.Context">
             <summary>
@@ -1052,12 +1071,14 @@
             Dictionary of Heic image frames.
             </summary>
         </member>
-        <member name="M:Openize.Heic.Decoder.HeicImage.#ctor(Openize.Heic.Decoder.HeicHeader,Openize.Heic.Decoder.IO.BitStreamWithNalSupport)">
+        <member name="M:Openize.Heic.Decoder.HeicImage.#ctor(Openize.Heic.Decoder.HeicHeader,Openize.Heic.Decoder.IO.BitStreamWithNalSupport,System.Boolean,System.Boolean)">
             <summary>
             Create heic image object.
             </summary>
             <param name="header">File header.</param>
             <param name="stream">File stream.</param>
+            <param name="multithread">Enables multithreaded decoding of image frames.</param>
+            <param name="storeFileInMemory">Determines whether the entire file should be loaded into memory.</param>
         </member>
         <member name="P:Openize.Heic.Decoder.HeicImage.Header">
             <summary>
@@ -1094,13 +1115,15 @@
             Exchangeable image metadata of the default image frame. 
             </summary>
         </member>
-        <member name="M:Openize.Heic.Decoder.HeicImage.Load(System.IO.Stream)">
+        <member name="M:Openize.Heic.Decoder.HeicImage.Load(System.IO.Stream,System.Boolean,System.Boolean)">
             <summary>
             Reads the file meta data and creates a class object for further decoding of the file contents.
             <para>This operation does not decode pixels.
             Use the default frame methods GetByteArray or GetInt32Array afterwards in order to decode pixels.</para>
             </summary>
             <param name="stream">File stream.</param>
+            <param name="multithread">Enables multithreaded decoding of image frames.</param>
+            <param name="storeFileInMemory">Determines whether the entire file should be loaded into memory.</param>
             <returns>Returns a heic image object with meta data read.</returns>
         </member>
         <member name="M:Openize.Heic.Decoder.HeicImage.CanLoad(System.IO.Stream)">
@@ -1128,11 +1151,13 @@
             <param name="boundsRectangle">Bounds of the requested area.</param>
             <returns>Integer array, null if frame does not contain image data.</returns>
         </member>
-        <member name="M:Openize.Heic.Decoder.HeicImage.ReadFramesMeta(Openize.Heic.Decoder.IO.BitStreamWithNalSupport)">
+        <member name="M:Openize.Heic.Decoder.HeicImage.ReadFramesMeta(Openize.Heic.Decoder.IO.BitStreamWithNalSupport,System.Boolean,System.Boolean)">
             <summary>
             Fill frames dictionary with read meta data.
             </summary>
             <param name="stream">File stream.</param>
+            <param name="multithread">Enables multithreaded decoding of image frames.</param>
+            <param name="storeFileInMemory">Determines whether the frames should be loaded into memory.</param>
         </member>
         <member name="P:Openize.Heic.Decoder.seq_parameter_set_rbsp.ChromaArrayType">
             <summary>
