@@ -16,35 +16,31 @@ namespace Openize.Heic.Decoder
 
         private static bool _initialised = false;
 
-        private static object _locker = new object();
+        private static readonly object _locker = new object();
 
         internal static void Initialize()
         {
             lock (_locker)
             {
                 if (_initialised) return;
-                _initialised = true;
-            }
 
-            ScanOrderInitialize();
-        }
-
-        internal static void ScanOrderInitialize()
-        {
-            ScanOrder = new byte[6][][][];
-            for (int log2BlockSize = 0; log2BlockSize < 6; log2BlockSize++)
-            {
-                ScanOrder[log2BlockSize] = new byte[4][][];
-
-                if (log2BlockSize < 4)
+                ScanOrder = new byte[6][][][];
+                for (int log2BlockSize = 0; log2BlockSize < 6; log2BlockSize++)
                 {
-                    ScanOrder[log2BlockSize][0] = DiagonalScanInitialize((byte)(1 << log2BlockSize));
-                    ScanOrder[log2BlockSize][1] = HorizontalScanInitialize((byte)(1 << log2BlockSize));
-                    ScanOrder[log2BlockSize][2] = VerticalScanInitialize((byte)(1 << log2BlockSize));
+                    ScanOrder[log2BlockSize] = new byte[4][][];
+
+                    if (log2BlockSize < 4)
+                    {
+                        ScanOrder[log2BlockSize][0] = DiagonalScanInitialize((byte)(1 << log2BlockSize));
+                        ScanOrder[log2BlockSize][1] = HorizontalScanInitialize((byte)(1 << log2BlockSize));
+                        ScanOrder[log2BlockSize][2] = VerticalScanInitialize((byte)(1 << log2BlockSize));
+                    }
+
+                    if (log2BlockSize > 1)
+                        ScanOrder[log2BlockSize][3] = TraverseScanInitialize((byte)(1 << log2BlockSize));
                 }
 
-                if (log2BlockSize > 1)
-                    ScanOrder[log2BlockSize][3] = TraverseScanInitialize((byte)(1 << log2BlockSize));
+                _initialised = true;
             }
         }
 
@@ -53,9 +49,10 @@ namespace Openize.Heic.Decoder
         // The array index sPos specify the scan position ranging from 0 to(blkSize* blkSize) − 1.
         // The array index sComp equal to 0 specifies the horizontal component and
         // the array index sComp equal to 1 specifies the vertical component.
-        internal static byte[][] DiagonalScanInitialize(byte blkSize)
+        private static byte[][] DiagonalScanInitialize(byte blkSize)
         {
-            byte[][] diagScan = new byte[blkSize * blkSize][];
+            int blkSizeSq = blkSize * blkSize;
+            byte[][] diagScan = new byte[blkSizeSq][];
             int i = 0;
             int x = 0;
             int y = 0;
@@ -79,7 +76,7 @@ namespace Openize.Heic.Decoder
                 y = x;
                 x = 0;
 
-                if (i >= blkSize * blkSize)
+                if (i >= blkSizeSq)
                     stopLoop = true;
             }
 
@@ -87,7 +84,7 @@ namespace Openize.Heic.Decoder
         }
 
         // 6.5.4 Horizontal scan order array initialization process
-        internal static byte[][] HorizontalScanInitialize(byte blkSize)
+        private static byte[][] HorizontalScanInitialize(byte blkSize)
         {
             byte[][] horScan = new byte[blkSize * blkSize][];
 
@@ -107,7 +104,7 @@ namespace Openize.Heic.Decoder
         }
 
         // 6.5.5 Vertical scan order array initialization process
-        internal static byte[][] VerticalScanInitialize(byte blkSize)
+        private static byte[][] VerticalScanInitialize(byte blkSize)
         {
             byte[][] verScan = new byte[blkSize * blkSize][];
 
@@ -127,7 +124,7 @@ namespace Openize.Heic.Decoder
         }
 
         // 6.5.6 Traverse scan order array initialization process
-        internal static byte[][] TraverseScanInitialize(byte blkSize)
+        private static byte[][] TraverseScanInitialize(byte blkSize)
         {
             byte[][] travScan = new byte[blkSize * blkSize][];
 
@@ -158,8 +155,5 @@ namespace Openize.Heic.Decoder
 
             return travScan;
         }
-
-
-
     }
 }

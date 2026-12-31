@@ -50,6 +50,7 @@ namespace Openize.Heic.Decoder
         internal int pps_beta_offset_div2;
         internal int pps_tc_offset_div2;
         internal bool pps_scaling_list_data_present_flag;
+        internal scaling_list_data pps_scaling_list_data;
         internal bool lists_modification_present_flag;
         internal uint log2_parallel_merge_level_minus2;
         internal bool slice_segment_header_extension_present_flag;
@@ -179,7 +180,7 @@ namespace Openize.Heic.Decoder
 
             pps_scaling_list_data_present_flag = stream.ReadFlag();             // u(1)
             if (pps_scaling_list_data_present_flag)
-                new scaling_list_data(stream);
+                pps_scaling_list_data = new scaling_list_data(stream);
 
             lists_modification_present_flag = stream.ReadFlag();                // u(1)
             log2_parallel_merge_level_minus2 = stream.ReadUev();               // ue(v)

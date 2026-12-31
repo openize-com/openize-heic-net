@@ -10,3 +10,4 @@
  - [Openize.Heic.Decoder.ImageFrameType](ImageFrameType.md)
  - [Openize.Heic.Decoder.IO.BitStreamWithNalSupport](BitStreamWithNalSupport.md)
  - [Openize.Heic.Decoder.PixelFormat](PixelFormat.md)
+ - [Openize.Heic.Decoder.Rectangle](Rectangle.md)

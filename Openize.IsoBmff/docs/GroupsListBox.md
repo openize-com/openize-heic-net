@@ -7,18 +7,18 @@ An entity group is a grouping of items, which may also group tracks. The entitie
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **ToString** | **string** | Text summary of the box. | 
-**Children** | **ObservableCollection<GroupsListBox>** | Observable collection of the nested boxes. | 
+**Children** | **ObservableCollection<EntityToGroupBox>** | Observable collection of the nested boxes. | 
 
 ## Fields
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**boxes** | **List<GroupsListBox>** | List of nested boxes. | 
+**boxes** | **List<EntityToGroupBox>** | List of nested boxes. | 
 
 ## Constructors
 
 Name | Description | Parameters
 ------------ | ------------- | ------------- 
-**GroupsListBox** | Create the box object from the bitstream and box size. | BitStreamReader <b>stream</b> - File stream.<br />ulong <b>size</b> - Box size in bytes.
+**GroupsListBox** | Create the box object from the bitstream and box size. | BitStreamReader <b>stream</b> - File stream.<br />ulong <b>size</b> - Box size in bytes.<br />ulong <b>startPos</b> - Start position in bits.
 
 [[Back to API_README]](API_README.md)

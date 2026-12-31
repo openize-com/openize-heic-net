@@ -37,12 +37,12 @@ namespace Openize.IsoBmff.IO
         /// </summary>
         public long Length => stream.Length;
 
-		/// <summary>
-		/// The constructor takes a Stream object and an optional buffer size as parameters.
-		/// </summary>
-		/// <param name="stream">The source stream.</param>
-		/// <param name="bufferSize">The buffer size.</param>
-		public BitStreamReader(Stream stream, int bufferSize = 4)
+        /// <summary>
+        /// The constructor creates a BitStreamReader based on the provided Stream object.
+        /// </summary>
+        /// <param name="stream">The source stream.</param>
+        /// <param name="bufferSize">The buffer size.</param>
+        public BitStreamReader(Stream stream, int bufferSize = 4)
 		{
 			if (stream == null)
 			{
@@ -54,11 +54,55 @@ namespace Openize.IsoBmff.IO
 				throw new ArgumentOutOfRangeException(nameof(bufferSize));
 			}
 
-			this.stream = stream;
+            this.stream = stream;
+
 			state.Buffer = new byte[bufferSize];
 			state.BufferActiveLength = bufferSize;
             state.BufferPosition = -1;
-		}
+        }
+
+        /// <summary>
+        /// The constructor creates a BitStreamReader based on cropped clone of the provided Stream object.
+        /// </summary>
+        /// <param name="stream">The source stream.</param>
+        /// <param name="bufferSize">The buffer size.</param>
+        /// <param name="offset">The zero‑based byte position in <paramref name="stream"/> from which the cloned view starts.</param>
+        /// <param name="length">The number of bytes that the reader will expose.</param>
+        protected BitStreamReader(Stream stream, int bufferSize = 4, long offset = 0, long length = -1)
+        {
+            if (stream == null)
+            {
+                throw new ArgumentNullException(nameof(stream));
+            }
+
+            if (bufferSize <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(bufferSize));
+            }
+
+            if (length == -1)
+            {
+                length = stream.Length;
+            }
+
+            if (offset + length > stream.Length)
+                throw new EndOfStreamException("Cannot read beyond the end of the stream.");
+
+            var pos = stream.Position;
+
+            var buffer = new byte[length];
+            stream.Position = offset;
+            stream.Read(buffer, 0, (int)length);
+
+            this.stream = new MemoryStream(buffer, 0, (int)length, false);
+            this.stream.Position = 0;
+
+            stream.Position = pos;
+
+            state.Buffer = new byte[bufferSize];
+            state.BufferActiveLength = bufferSize;
+            state.BufferPosition = -1;
+        }
 
         /// <summary>
         /// Gets the amount of unread bytes in the stream. Ignores the buffer.
@@ -107,7 +151,7 @@ namespace Openize.IsoBmff.IO
         /// <returns>True if there are more data in the bitstream, false otherwise.</returns>
 		public bool MoreData()
 		{
-			return (state.BufferPosition >= 0 && state.BitIndex < 8) ||
+			return (state.BufferPosition >= 0 && (state.BitIndex < 8 || state.BufferPosition < state.BufferActiveLength - 1)) ||
 			       (stream.CanRead && stream.Position < stream.Length);
 		}
 
@@ -119,8 +163,11 @@ namespace Openize.IsoBmff.IO
         {
             if (stream.Position + state.Buffer.Length > stream.Length)
             {
-                state.Buffer = new byte[state.Buffer.Length];
-				state.BufferActiveLength = (int)(stream.Length - stream.Position);
+                if (stream.Position >= stream.Length)
+                    throw new EndOfStreamException("Cannot read beyond the end of the stream.");
+
+                state.BufferActiveLength = (int)(stream.Length - stream.Position);
+                state.Buffer = new byte[state.BufferActiveLength];
             }
 
             state.BufferPosition = 0;

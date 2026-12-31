@@ -18,44 +18,24 @@ namespace Openize.IsoBmff
     public class CleanApertureBox : Box
     {
         /// <summary>
-        /// A numerator of the fractional number which defines the exact clean aperture width, in counted pixels, of the image.
+        /// Gets the exact clean aperture width, in counted pixels, of the image.
         /// </summary>
-        public uint cleanApertureWidthN;
+        public Rational Width { get; }
 
         /// <summary>
-        /// A denominator of the fractional number which defines the exact clean aperture width, in counted pixels, of the image.
+        /// Gets the exact clean aperture height, in counted pixels, of the image.
         /// </summary>
-        public uint cleanApertureWidthD;
+        public Rational Height { get; }
 
         /// <summary>
-        /// A numerator of the fractional number which defines the exact clean aperture height, in counted pixels, of the image.
+        /// Gets the horizontal offset of the clean aperture center relative to the base image center. Typically 0.
         /// </summary>
-        public uint cleanApertureHeightN;
+        public Rational HorizontalOffset { get; }
 
         /// <summary>
-        /// A denominator of the fractional number which defines the exact clean aperture height, in counted pixels, of the image.
+        /// Gets the vertical offset of the clean aperture center relative to the base image center. Typically 0.
         /// </summary>
-        public uint cleanApertureHeightD;
-
-        /// <summary>
-        /// A numerator of the fractional number which defines the horizontal offset of clean aperture centre minus(width‐1)/2. Typically 0.	
-        /// </summary>
-        public int horizOffN;
-
-        /// <summary>
-        /// A denominator of the fractional number which defines the horizontal offset of clean aperture centre minus(width‐1)/2. Typically 0.	
-        /// </summary>
-        public uint horizOffD;
-
-        /// <summary>
-        /// A numerator of the fractional number which defines the vertical offset of clean aperture centre minus(height‐1)/2. Typically 0.
-        /// </summary>
-        public int vertOffN;
-
-        /// <summary>
-        /// A denominator of the fractional number which defines the vertical offset of clean aperture centre minus(height‐1)/2. Typically 0.
-        /// </summary>
-        public uint vertOffD;
+        public Rational VerticalOffset { get; }
 
         /// <summary>
         /// Text summary of the box.
@@ -69,14 +49,10 @@ namespace Openize.IsoBmff
         /// <param name="size">Box size in bytes.</param>
         public CleanApertureBox(BitStreamReader stream, ulong size) : base(BoxType.clap, size)
         {
-            cleanApertureWidthN = (uint)stream.Read(32);
-            cleanApertureWidthD = (uint)stream.Read(32);
-            cleanApertureHeightN = (uint)stream.Read(32);
-            cleanApertureHeightD = (uint)stream.Read(32);
-            horizOffN = stream.Read(32);
-            horizOffD = (uint)stream.Read(32);
-            vertOffN = stream.Read(32);
-            vertOffD = (uint)stream.Read(32);
+            Width = new Rational((uint)stream.Read(32), (uint)stream.Read(32));
+            Height = new Rational((uint)stream.Read(32), (uint)stream.Read(32));
+            HorizontalOffset = new Rational(stream.Read(32), (uint)stream.Read(32));
+            VerticalOffset = new Rational(stream.Read(32), (uint)stream.Read(32));
         }
     }
 }

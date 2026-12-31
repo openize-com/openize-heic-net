@@ -639,7 +639,7 @@ namespace Openize.Heic.Decoder
                     }
                     else
                     {
-                        m[x, y] = Scaling.ScalingFactor[sizeId][matrixId][x, y];
+                        m[x, y] = picture.scalingFactor[sizeId][matrixId][x, y];
                     }
 
 

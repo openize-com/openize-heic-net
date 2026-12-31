@@ -40,14 +40,16 @@ namespace Openize.Heic.Decoder
         /// </summary>
         /// <param name="header">File header.</param>
         /// <param name="stream">File stream.</param>
-        private HeicImage(HeicHeader header, BitStreamWithNalSupport stream)
+        /// <param name="multithread">Enables multithreaded decoding of image frames.</param>
+        /// <param name="storeFileInMemory">Determines whether the entire file should be loaded into memory.</param>
+        private HeicImage(HeicHeader header, BitStreamWithNalSupport stream, bool multithread, bool storeFileInMemory)
         {
             this.Header = header;
             this._stream = stream;
 
             _frames = new Dictionary<uint, HeicImageFrame>();
 
-            ReadFramesMeta(stream);
+            ReadFramesMeta(stream, multithread, storeFileInMemory);
         }
 
         #endregion
@@ -136,12 +138,19 @@ namespace Openize.Heic.Decoder
         /// Use the default frame methods GetByteArray or GetInt32Array afterwards in order to decode pixels.</para>
         /// </summary>
         /// <param name="stream">File stream.</param>
+        /// <param name="multithread">Enables multithreaded decoding of image frames.</param>
+        /// <param name="storeFileInMemory">Determines whether the entire file should be loaded into memory.</param>
         /// <returns>Returns a heic image object with meta data read.</returns>
-        public static HeicImage Load(Stream stream)
+        public static HeicImage Load(Stream stream, bool multithread = true, bool storeFileInMemory = true)
         {
             if (!CanLoad(stream))
             {
                 throw new Exception("Not a HEIC image.");
+            }
+
+            if (multithread == true && storeFileInMemory == false)
+            {
+                throw new ArgumentException("Multithreading is only supported when storeFileInMemory is enabled.");
             }
 
             var bitstream = new BitStreamWithNalSupport(stream, 4);
@@ -158,7 +167,7 @@ namespace Openize.Heic.Decoder
                 var box = Box.ParseBox(bitstream);
 
                 if (box.type == BoxType.meta)
-                    return new HeicImage(new HeicHeader(box as MetaBox), bitstream);
+                    return new HeicImage(new HeicHeader(box as MetaBox), bitstream, multithread, storeFileInMemory);
             }
 
             throw new EndOfStreamException("Meta box not found.");
@@ -217,14 +226,16 @@ namespace Openize.Heic.Decoder
         /// Fill frames dictionary with read meta data.
         /// </summary>
         /// <param name="stream">File stream.</param>
-        private void ReadFramesMeta(BitStreamWithNalSupport stream)
+        /// <param name="multithread">Enables multithreaded decoding of image frames.</param>
+        /// <param name="storeFileInMemory">Determines whether the frames should be loaded into memory.</param>
+        private void ReadFramesMeta(BitStreamWithNalSupport stream, bool multithread, bool storeFileInMemory)
         {
             var rawProperties = Header.GetProperties();
 
             foreach (var item in Header.Meta.iloc.items)
             {
                 uint id = item.item_ID;
-                _frames.Add(id, new HeicImageFrame(stream, this, id));
+                _frames.Add(id, new HeicImageFrame(stream, this, id, multithread, storeFileInMemory));
             }
 
             foreach (var frame in _frames)

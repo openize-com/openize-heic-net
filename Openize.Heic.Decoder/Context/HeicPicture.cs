@@ -21,7 +21,6 @@ namespace Openize.Heic.Decoder
         public video_parameter_set_rbsp vps;
         public seq_parameter_set_rbsp sps;
         public pic_parameter_set_rbsp pps;
-        public DecoderContext Context;
         public NalHeader NalHeader;
 
         public int PicOrderCntVal;
@@ -73,7 +72,9 @@ namespace Openize.Heic.Decoder
         public int[] pcm_sample_chroma;
 
         public byte[][,] pixels;
+        public byte[,] blockFlags;
         public ushort[][,] pixels_high_color_range;
+        public readonly int[][][,] scalingFactor;
 
         public HeicPicture(slice_segment_header slice_header, NalHeader nal_header)
         {
@@ -85,11 +86,16 @@ namespace Openize.Heic.Decoder
             vps = sps.vps;
             NalHeader = nal_header;
 
-            uint widthMax = sps.pic_width_in_luma_samples;
-            uint heightMax = sps.pic_height_in_luma_samples;
+            scaling_list_data scalingList =
+                pps.pps_scaling_list_data_present_flag ? pps.pps_scaling_list_data :
+                sps.sps_scaling_list_data_present_flag ? sps.sps_scaling_list_data :
+                scaling_list_data.DEFAULT;
+            scalingFactor = scalingList.GetScalingFactor(sps);
 
-            widthMax = sps.PicWidthInCtbsY << sps.CtbLog2SizeY;
-            heightMax = sps.PicHeightInCtbsY << sps.CtbLog2SizeY;
+            uint widthMax = sps.PicWidthInCtbsY << sps.CtbLog2SizeY;
+            uint heightMax = sps.PicHeightInCtbsY << sps.CtbLog2SizeY;
+
+            blockFlags = new byte[(int)(widthMax >> 2), (int)(heightMax >> 2)];
 
             int chroma_count = sps.ChromaArrayType != 0 ? 3 : 1;
 
@@ -189,6 +195,7 @@ namespace Openize.Heic.Decoder
             explicit_rdpcm_dir_flag = null;
             pcm_sample_luma = null;
             pcm_sample_chroma = null;
+            blockFlags = null;
         }
 
         // 6.4.1 Derivation process for z-scan order block availability
@@ -322,6 +329,21 @@ namespace Openize.Heic.Decoder
             for (int i = x0; i < x0 + nCbS; i++)
                 for (int j = y0; j < y0 + nCbS; j++)
                     Log2CbSize[i, j] = log2CbSize;
+        }
+        internal void markTransformBlock(int x0, int y0, int size)
+        {
+            int blocks = Math.Max(size >> 2, 1);
+            for (int i = 0; i < blocks; i++)
+            {
+                blockFlags[x0 >> 2, (y0 >> 2) + i] |= InLoopFilters.EDGE_VER;
+                blockFlags[(x0 >> 2) + i, y0 >> 2] |= InLoopFilters.EDGE_HOR;
+            }
+        }
+        internal void markNoFilter(int x0, int y0, int nCbS)
+        {
+            for (int i = x0 >> 2; i < (x0 + nCbS) >> 2; i++)
+                for (int j = y0 >> 2; j < (y0 + nCbS) >> 2; j++)
+                    blockFlags[i, j] |= InLoopFilters.NO_FILTER;
         }
 
         // 8.4.2 Derivation process for luma intra prediction mode

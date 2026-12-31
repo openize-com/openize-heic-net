@@ -3,9 +3,9 @@
 
  - [Openize.IsoBmff.AuxiliaryTypeProperty](AuxiliaryTypeProperty.md)
  - [Openize.IsoBmff.Box](Box.md)
+ - [Openize.IsoBmff.BoxType](BoxType.md)
  - [Openize.IsoBmff.CleanApertureBox](CleanApertureBox.md)
  - [Openize.IsoBmff.ColourInformationBox](ColourInformationBox.md)
- - [Openize.IsoBmff.ContentLightLevelInfo](ContentLightLevelInfo.md)
  - [Openize.IsoBmff.DataEntryUrlBox](DataEntryUrlBox.md)
  - [Openize.IsoBmff.DataInformationBox](DataInformationBox.md)
  - [Openize.IsoBmff.DataReferenceBox](DataReferenceBox.md)
@@ -38,6 +38,7 @@
  - [Openize.IsoBmff.PixelAspectRatioBox](PixelAspectRatioBox.md)
  - [Openize.IsoBmff.PixelInformationProperty](PixelInformationProperty.md)
  - [Openize.IsoBmff.PrimaryItemBox](PrimaryItemBox.md)
+ - [Openize.IsoBmff.Rational](Rational.md)
  - [Openize.IsoBmff.RelativeLocationProperty](RelativeLocationProperty.md)
  - [Openize.IsoBmff.SingleItemTypeReferenceBox](SingleItemTypeReferenceBox.md)
  - [Openize.IsoBmff.UserDescriptionBox](UserDescriptionBox.md)

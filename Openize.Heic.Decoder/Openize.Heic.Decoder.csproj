@@ -47,6 +47,7 @@
 	
   <ItemGroup>
     <Compile Include="BmffBoxes\HEVCConfigurationBox.cs" />
+    <Compile Include="Context\InLoopFilters.cs" />
     <Compile Include="Context\pps_range_extension.cs" />
     <Compile Include="Context\pps_scc_extension.cs" />
     <Compile Include="AuxiliaryReferenceType.cs" />
@@ -79,8 +80,6 @@
     <Compile Include="Rectangle.cs" />
     <Compile Include="rsbp\NalHeader.cs" />
     <Compile Include="rsbp\rbsp_trailing_bits.cs" />
-
-    <Compile Include="rsbp\ScalingList.cs" />
     <Compile Include="Slices\scaling_list_data.cs" />
     <Compile Include="rsbp\Scans.cs" />
     <Compile Include="Slices\coding_quadtree.cs" />

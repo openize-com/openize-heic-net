@@ -14,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace Openize.Heic.Decoder
 {
@@ -26,14 +27,24 @@ namespace Openize.Heic.Decoder
         #region Private Fields
 
         private uint id;
+        private long offset;
+        private long length;
+        private bool multithread;
         private IlocItem locationBox;
         private ItemInfoEntry informationBox;
         private HeicImage parent;
         private BitStreamWithNalSupport stream;
-        private bool cashed;
+        private bool cached;
 
         private uint ispeWidth;
         private uint ispeHeight;
+
+        private bool hasCleanAperture = false;
+        private decimal clapWidth;
+        private decimal clapHeight;
+        private decimal clapHorizontalOffset;
+        private decimal clapVerticalOffset;
+
 
         #endregion
 
@@ -89,17 +100,12 @@ namespace Openize.Heic.Decoder
         /// <summary>
         /// Width of the image frame in pixels.
         /// </summary>
-        public uint Width {
-            get => imageRotationAngle % 2 == 0 ? ispeWidth : ispeHeight;
-        }
+        public uint Width { get; private set; }
 
         /// <summary>
         /// Height of the image frame in pixels.
         /// </summary>
-        public uint Height
-        {
-            get => imageRotationAngle % 2 == 0 ? ispeHeight : ispeWidth;
-        }
+        public uint Height { get; private set; }
 
         /// <summary>
         /// Indicates the presence of transparency of transparency layer.
@@ -180,20 +186,41 @@ namespace Openize.Heic.Decoder
         /// <param name="stream">File stream.</param>
         /// <param name="parent">Parent image.</param>
         /// <param name="id">Frame identificator.</param>
-        internal HeicImageFrame(BitStreamWithNalSupport stream, HeicImage parent, uint id)
+        /// <param name="multithread">Enables multithreaded decoding of image frames.</param>
+        /// <param name="storeFileInMemory">Determines whether the frame should be loaded into memory.</param>
+        internal HeicImageFrame(BitStreamWithNalSupport stream, HeicImage parent, uint id, bool multithread, bool storeFileInMemory)
         {
             DerivativeType = parent.Header.GetDerivedType(id);
             informationBox = parent.Header.GetInfoBoxById(id);
             locationBox = parent.Header.GetLocationBoxById(id);
 
+            offset = locationBox.base_offset + locationBox.extents[0].offset;
+            length = locationBox.extents[0].length;
+
+            if (offset > stream.Length)
+                throw new InvalidDataException("Invalid image frame offset: position is beyond the end of the stream.");
+
+            if (length == 0)
+                throw new InvalidDataException("Unexpected zero-length read: expected positive data image frane length.");
+
             AuxiliaryReferenceType = AuxiliaryReferenceType.Undefined;
             ImageType = (ImageFrameType)informationBox.item_type;
             IsHidden = informationBox.item_hidden;
 
+            if (storeFileInMemory)
+            {
+                this.stream = stream.ClonePartially(offset, length);
+                offset = 0;
+            }
+            else
+            {
+                this.stream = stream;
+            }
+
+            this.multithread = multithread;
             this.id = id;
-            this.stream = stream;
             this.parent = parent;
-            cashed = false;
+            cached = false;
         }
 
         #endregion
@@ -330,6 +357,7 @@ namespace Openize.Heic.Decoder
                         var ispe = item as ImageSpatialExtentsProperty;
                         ispeWidth = ispe.image_width;
                         ispeHeight = ispe.image_height;
+                        UpdateImageSize();
                         break;
                     case 0x70617370: // pasp
                         pasp = item as PixelAspectRatioBox;
@@ -404,10 +432,24 @@ namespace Openize.Heic.Decoder
                         break;
                     case 0x636c6170: // clap
                         var clap = item as CleanApertureBox;
+
+                        if (!clap.Width.IsValidDenominator || !clap.Height.IsValidDenominator || 
+                            !clap.HorizontalOffset.IsValidDenominator || !clap.VerticalOffset.IsValidDenominator)
+                        {
+                            throw new InvalidOperationException("Denominator in 'clap' cannot be zero.");
+                        }
+
+                        hasCleanAperture = true;
+                        clapWidth = clap.Width.ToDecimal();
+                        clapHeight = clap.Height.ToDecimal();
+                        clapHorizontalOffset = clap.HorizontalOffset.ToDecimal();
+                        clapVerticalOffset = clap.VerticalOffset.ToDecimal();
+                        UpdateImageSize();
                         break;
                     case 0x69726f74: // irot
                         var irot = item as ImageRotation;
                         imageRotationAngle = irot.angle;
+                        UpdateImageSize();
                         break;
                     case 0x6c73656c: // lsel
                         var lsel = item as LayerSelectorProperty;
@@ -415,6 +457,7 @@ namespace Openize.Heic.Decoder
                     case 0x696d6972: // imir
                         var imir = item as ImageMirror;
                         imageMirrorAxis = (byte)(imir.axis + 1);
+                        UpdateImageSize();
                         break;
                     default:
                         break;
@@ -425,6 +468,20 @@ namespace Openize.Heic.Decoder
         #endregion
 
         #region Private Methods
+
+        private void UpdateImageSize()
+        {
+            if (imageRotationAngle % 2 == 0)
+            {
+                Width = hasCleanAperture ? (uint)Math.Round(clapWidth, MidpointRounding.AwayFromZero) : ispeWidth;
+                Height = hasCleanAperture ? (uint)Math.Round(clapHeight, MidpointRounding.AwayFromZero) : ispeHeight;
+            }
+            else
+            {
+                Width = hasCleanAperture ? (uint)Math.Round(clapHeight, MidpointRounding.AwayFromZero) : ispeHeight;
+                Height = hasCleanAperture ? (uint)Math.Round(clapWidth, MidpointRounding.AwayFromZero) : ispeWidth;
+            }
+        }
 
         private byte[,,] GetMultidimArray(Rectangle boundsRectangle)
         {
@@ -439,7 +496,7 @@ namespace Openize.Heic.Decoder
             switch (ImageType)
             {
                 case ImageFrameType.hvc1:
-                    if (!cashed)
+                    if (!cached)
                         LoadHvcRawPixels();
 
                     var converter = new YuvConverter(this);
@@ -502,8 +559,23 @@ namespace Openize.Heic.Decoder
 
         private byte[,,] TransformImage(byte[,,] pixels)
         {
-            if (imageRotationAngle == 0 && imageMirrorAxis == 0)
+            if (!hasCleanAperture && imageRotationAngle == 0 && imageMirrorAxis == 0)
                 return pixels;
+
+            decimal leftOffset = 0;
+            decimal topOffset = 0;
+
+            if (hasCleanAperture)
+            {
+                leftOffset = ((ispeWidth - clapWidth) / 2m + clapHorizontalOffset);
+                topOffset = ((ispeHeight - clapHeight) / 2m + clapVerticalOffset);
+
+                if (leftOffset < 0 || leftOffset + clapWidth > ispeWidth ||
+                    topOffset < 0 || topOffset + clapHeight > ispeHeight)
+                {
+                    throw new InvalidDataException("Clean aperture exceeds image bounds.");
+                }
+            }
 
             byte[,,] rotated = new byte[Width, Height, 4];
 
@@ -548,6 +620,9 @@ namespace Openize.Heic.Decoder
                         else
                             oldRow = Width - oldRow - 1;
                     }
+
+                    oldCol = (uint)leftOffset + oldCol;
+                    oldRow = (uint)topOffset + oldRow;
 
                     for (int i = 0; i < 4; i++)
                         rotated[newCol, newRow, i] = pixels[oldCol, oldRow, i];
@@ -597,12 +672,8 @@ namespace Openize.Heic.Decoder
         {
             stream.CurrentImageId = id;
 
-            if (locationBox.base_offset + locationBox.extents[0].offset > stream.Length)
-                throw new EndOfStreamException("Image frame offset exceeds total stream length.");
-
-            stream.SetBytePosition(locationBox.base_offset + locationBox.extents[0].offset);
-
-            var end = locationBox.base_offset + locationBox.extents[0].offset + locationBox.extents[0].length;
+            stream.SetBytePosition(offset);
+            ulong end = (ulong)(offset + length);
 
             while (stream.GetBitPosition()/8 < end)
             {
@@ -611,6 +682,7 @@ namespace Openize.Heic.Decoder
 
             if (stream.Context.Pictures.ContainsKey(id))
             {
+                InLoopFilters.Apply(stream.Context.Pictures[id]);
                 rawPixels = stream.Context.Pictures[id].pixels;
                 rawPixelsHighColorRange = stream.Context.Pictures[id].pixels_high_color_range;
             }
@@ -621,7 +693,7 @@ namespace Openize.Heic.Decoder
                 throw new EntryPointNotFoundException($"Image #{id} was not loaded [NalUnit not found].");
             }
 
-            cashed = true;
+            cached = true;
             stream.DeleteImageContext(id);
         }
 
@@ -635,36 +707,73 @@ namespace Openize.Heic.Decoder
             var localWidth = (uint)GetByteFromIdatField(databox, 4, gridFieldLength);
             var localHeight = (uint)GetByteFromIdatField(databox, 4 + gridFieldLength, gridFieldLength);
 
-            int index = 0;
             var derived = parent.Header.GetDerivedList(id);
+            var output = new byte[localWidth, localHeight, 4];
 
-            HeicImageFrame frame;
-            byte[,,] framePixels;
-            byte[,,] output = new byte[localWidth, localHeight, 4];
-
-            for (int i = 0; i <= rows; i++)
+            if (multithread)
             {
-                for (int j = 0; j <= columns; j++)
+                Parallel.For(0, rows + 1, i =>
                 {
-                    index = i * (columns + 1) + j;
-                    frame = parent.AllFrames[derived[index]];
-                    framePixels = frame.GetMultidimArray(new Rectangle(0, 0, (int)frame.Width, (int)frame.Height));
-
-                    for (int k = 0; k < frame.Height; k++)
+                    Parallel.For(0, columns + 1, j =>
                     {
-                        for (int l = 0; l < frame.Width; l++)
+                        int index = i * (columns + 1) + j;
+                        var frame = parent.AllFrames[derived[index]];
+                        var framePixels = frame.GetMultidimArray(new Rectangle(0, 0, (int)frame.Width, (int)frame.Height));
+
+                        int frameWidth = (int)frame.Width;
+                        int frameHeight = (int)frame.Height;
+                        int startX = j * frameWidth;
+                        int startY = i * frameHeight;
+
+                        int maxK = Math.Min(frameHeight, (int)localHeight - startY);
+                        int maxL = Math.Min(frameWidth, (int)localWidth - startX);
+
+                        for (int k = 0; k < maxK; k++)
                         {
-                            if (j * frame.Width + l < localWidth && i * frame.Height + k < localHeight)
+                            int dstY = startY + k;
+                            for (int l = 0; l < maxL; l++)
                             {
-                                output[j * frame.Width + l, i * frame.Height + k, 0] = framePixels[l, k, 0];
-                                output[j * frame.Width + l, i * frame.Height + k, 1] = framePixels[l, k, 1];
-                                output[j * frame.Width + l, i * frame.Height + k, 2] = framePixels[l, k, 2];
-                                output[j * frame.Width + l, i * frame.Height + k, 3] = framePixels[l, k, 3];
+                                int dstX = startX + l;
+                                output[dstX, dstY, 0] = framePixels[l, k, 0];
+                                output[dstX, dstY, 1] = framePixels[l, k, 1];
+                                output[dstX, dstY, 2] = framePixels[l, k, 2];
+                                output[dstX, dstY, 3] = framePixels[l, k, 3];
+                            }
+                        }
+                    });
+                });
+            }
+            else
+            {
+                int index = 0;
+                HeicImageFrame frame;
+                byte[,,] framePixels;
+
+                for (int i = 0; i <= rows; i++)
+                {
+                    for (int j = 0; j <= columns; j++)
+                    {
+                        index = i * (columns + 1) + j;
+                        frame = parent.AllFrames[derived[index]];
+                        framePixels = frame.GetMultidimArray(new Rectangle(0, 0, (int)frame.Width, (int)frame.Height));
+
+                        for (int k = 0; k < frame.Height; k++)
+                        {
+                            for (int l = 0; l < frame.Width; l++)
+                            {
+                                if (j * frame.Width + l < localWidth && i * frame.Height + k < localHeight)
+                                {
+                                    output[j * frame.Width + l, i * frame.Height + k, 0] = framePixels[l, k, 0];
+                                    output[j * frame.Width + l, i * frame.Height + k, 1] = framePixels[l, k, 1];
+                                    output[j * frame.Width + l, i * frame.Height + k, 2] = framePixels[l, k, 2];
+                                    output[j * frame.Width + l, i * frame.Height + k, 3] = framePixels[l, k, 3];
+                                }
                             }
                         }
                     }
                 }
             }
+
             return output;
         }
 
@@ -760,17 +869,14 @@ namespace Openize.Heic.Decoder
             if (BitsPerChannel != null)
                 line += $"({String.Join(" ", BitsPerChannel)}) ";
 
-            if (ispeWidth > 0)
-                line += $"{ispeWidth}x{ispeHeight} ";
+            if (Width > 0)
+                line += $"{Width}x{Height} ";
 
             if (imageRotationAngle > 0)
                 line += $"{imageRotationAngle*90}° ";
 
             if (AuxiliaryReferenceType != AuxiliaryReferenceType.Undefined)
                 line += $"{AuxiliaryReferenceType} ";
-
-
-
 
             if (DerivativeType != null)
             {
