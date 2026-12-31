@@ -34,7 +34,7 @@ namespace Openize.Heic.Decoder
         private ItemInfoEntry informationBox;
         private HeicImage parent;
         private BitStreamWithNalSupport stream;
-        private bool cashed;
+        private bool cached;
 
         private uint ispeWidth;
         private uint ispeHeight;
@@ -220,7 +220,7 @@ namespace Openize.Heic.Decoder
             this.multithread = multithread;
             this.id = id;
             this.parent = parent;
-            cashed = false;
+            cached = false;
         }
 
         #endregion
@@ -496,7 +496,7 @@ namespace Openize.Heic.Decoder
             switch (ImageType)
             {
                 case ImageFrameType.hvc1:
-                    if (!cashed)
+                    if (!cached)
                         LoadHvcRawPixels();
 
                     var converter = new YuvConverter(this);
@@ -693,7 +693,7 @@ namespace Openize.Heic.Decoder
                 throw new EntryPointNotFoundException($"Image #{id} was not loaded [NalUnit not found].");
             }
 
-            cashed = true;
+            cached = true;
             stream.DeleteImageContext(id);
         }
 
